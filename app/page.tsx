@@ -1,59 +1,78 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Header from '../components/Header';
-import Panel from '../components/Panel';
+import FeedView from '../components/FeedView';
 import { SOURCES } from '../lib/feeds';
 
+const TABS = SOURCES.map((s) => ({ key: s.key, label: s.title }));
+const isTab = (k: string) => SOURCES.some((s) => s.key === k);
+
 export default function Home() {
-  const reloadersRef = useRef<Record<string, () => void>>({});
+  const [active, setActive] = useState(SOURCES[0].key);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [autoOn, setAutoOn] = useState(false);
+  const [tokens, setTokens] = useState<Record<string, number>>({});
 
-  const registerReload = useCallback((key: string, fn: (() => void) | null) => {
-    if (fn) reloadersRef.current[key] = fn;
-    else delete reloadersRef.current[key];
+  // The tab lives in the URL hash so it survives reloads and can be linked.
+  useEffect(() => {
+    const fromHash = () => {
+      const k = window.location.hash.slice(1);
+      if (isTab(k)) setActive(k);
+    };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, []);
+
+  const select = useCallback((k: string) => {
+    setActive(k);
+    history.replaceState(null, '', '#' + k);
+    window.scrollTo({ top: 0 });
   }, []);
 
   const syncNow = useCallback(() => {
-    setLastSync(new Date().toLocaleTimeString([], { hour12: false }));
+    setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   }, []);
 
-  const refreshAll = useCallback(() => {
-    Object.values(reloadersRef.current).forEach((fn) => fn());
-    syncNow();
-  }, [syncNow]);
-
-  // First load. Panels register in their own (child) effects, which run before
-  // this parent effect, so every reloader is in place by the time this fires.
-  useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+  const refresh = useCallback(() => {
+    setTokens((t) => ({ ...t, [active]: (t[active] || 0) + 1 }));
+  }, [active]);
 
   useEffect(() => {
     if (!autoOn) return;
-    const id = setInterval(refreshAll, 15 * 60 * 1000);
+    const id = setInterval(refresh, 15 * 60 * 1000);
     return () => clearInterval(id);
-  }, [autoOn, refreshAll]);
+  }, [autoOn, refresh]);
 
   return (
     <>
-      <Header lastSync={lastSync} autoOn={autoOn} onRefreshAll={refreshAll} onToggleAuto={setAutoOn} />
-
-      <main>
+      <Header
+        tabs={TABS}
+        active={active}
+        onSelect={select}
+        lastSync={lastSync}
+        autoOn={autoOn}
+        onRefresh={refresh}
+        onToggleAuto={setAutoOn}
+      />
+      <main className="container">
         {SOURCES.map((src) => (
-          <Panel key={src.key} source={src} registerReload={registerReload} onSync={syncNow} />
+          <FeedView
+            key={src.key}
+            source={src}
+            active={src.key === active}
+            refreshToken={tokens[src.key] || 0}
+            onSync={syncNow}
+          />
         ))}
       </main>
-
-      <footer>
-        Nothing is stored. Every request goes straight to the sources below.
-        <br />
-        Hacker News and GitHub are called from your browser. Reddit, GamerPower, and arXiv send no CORS headers, so they
-        go through <code>/api</code> on this site; if that isn&apos;t reachable they fall back to a public relay. The
-        label next to each panel shows which one answered.
-        <br />
-        Not affiliated with Reddit, GamerPower, or arXiv. Built for personal use.
+      <footer className="container footer">
+        <span>Nothing is stored. Every request goes to the original source.</span>
+        <span>
+          Hacker News, GitHub and Bluesky are called from your browser; Reddit, news feeds, GamerPower and arXiv go
+          through <code>/api</code>. Not affiliated with any source.
+        </span>
       </footer>
     </>
   );

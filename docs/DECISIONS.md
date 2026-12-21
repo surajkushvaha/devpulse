@@ -552,3 +552,34 @@ it falls to the public relays regardless — the probe bought nothing.
 a red build on an unrelated PR.
 
 **Files touched:** `.github/workflows/ci.yml`, `package.json`
+
+---
+
+## [2026-12-21] Tabs with thumbnail cards, Geist styling, fixes for dead feeds
+
+**Context:** Two feeds had stopped loading. `public.api.bsky.app` now answers
+`searchPosts` with 403, and the Liquid Glass bento grid crammed six feeds into
+small scrolling boxes.
+
+**Decision:**
+- One tab per source; each tab is a responsive grid of 1.91:1 thumbnail cards.
+  Tabs load lazily, stay mounted (hidden) to keep their place, and scroll with
+  the page. The open tab lives in the URL hash.
+- Restyled after Vercel's Geist design system: `geist` font package, neutral
+  gray scale, hairline borders, sliding tab underline.
+- Bluesky moved to `api.bsky.app`, called from the browser (it sends CORS).
+  Anonymous cursor paging there returns 403, so the tab takes the top 100 posts
+  per topic in one request.
+- New Tech News tab: publisher RSS feeds merged per category. Feed ids are an
+  allowlist (`NEWS_FEEDS`), so `/api/news` is not an open proxy. Feeds that send
+  CORS are fetched from the browser first. Results show once the first feed
+  lands plus a 2.5 s grace period, so one slow publisher can't stall the tab.
+- Research covers ten arXiv fields; the proxy ORs a comma list of categories
+  and now accepts hyphenated codes (`quant-ph`, `q-bio.NC`).
+- Filters added to Hacker News (lists), GitHub (language) and Reddit (subs).
+- The Reddit proxy tries `old.reddit.com` after `www.reddit.com`.
+
+**Rejected:** Spoofing a browser User-Agent to get past publisher or Reddit bot
+blocking.
+
+**Files touched:** `app/*`, `components/*`, `lib/feeds.ts`, `package.json`
