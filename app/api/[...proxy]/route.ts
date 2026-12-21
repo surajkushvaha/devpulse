@@ -3,7 +3,7 @@
 // so this is never an open proxy.
 //
 // Routes: /api/reddit?sub=   /api/games?platform=   /api/papers?cat=&start=&limit=
-//         /api/bsky?q=&cursor=   /api/news?feed=
+//         /api/bsky?q=   /api/news?feed=   /api/img?u= (gamerpower art only)
 
 import { NEWS_FEEDS } from '../../../lib/feeds';
 
@@ -21,7 +21,7 @@ const clampStart = (v: string | null): number => {
   return Number.isFinite(n) && n >= 0 && n <= 2000 ? n : 0;
 };
 
-type Route = (q: URLSearchParams) => { urls: string[]; type: string } | null;
+type Route = (q: URLSearchParams) => { urls: string[]; type: string; binary?: boolean } | null;
 
 const XML = 'application/xml; charset=utf-8';
 const JSON_T = 'application/json; charset=utf-8';
@@ -76,6 +76,16 @@ const ROUTES: Record<string, Route> = {
       type: JSON_T
     };
   },
+  img: (q) => {
+    // Image fallback for game art only: https URLs on gamerpower.com.
+    try {
+      const u = new URL(q.get('u') || '');
+      if (u.protocol !== 'https:' || u.hostname !== 'www.gamerpower.com' || !/^\/offers\//.test(u.pathname)) return null;
+      return { urls: [u.toString()], type: 'image', binary: true };
+    } catch {
+      return null;
+    }
+  },
   news: (q) => {
     const feed = NEWS_FEEDS[q.get('feed') || ''];
     return feed ? { urls: [feed.url], type: XML } : null;
@@ -103,6 +113,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ proxy: s
       if (!upstream.ok) {
         lastErr = 'Upstream returned HTTP ' + upstream.status;
         continue;
+      }
+      if (target.binary) {
+        const ct = upstream.headers.get('content-type') || '';
+        if (!ct.startsWith('image/')) {
+          lastErr = 'Upstream did not return an image';
+          continue;
+        }
+        return new Response(await upstream.arrayBuffer(), {
+          status: 200,
+          headers: { 'Content-Type': ct, 'Cache-Control': 's-maxage=86400, stale-while-revalidate=604800' }
+        });
       }
       const body = await upstream.text();
       return new Response(body, {

@@ -35,11 +35,13 @@ function Placeholder({ card }: { card: CardModel }) {
 }
 
 function Thumb({ card }: { card: CardModel }) {
-  const [failed, setFailed] = useState(false);
+  const sources = [card.img, ...(card.imgFallbacks || [])].filter(Boolean) as string[];
+  const [attempt, setAttempt] = useState(0);
+  const src = sources[attempt];
   return (
     <div className="thumb">
-      {card.img && !failed ? (
-        <img src={card.img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      {src ? (
+        <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} />
       ) : (
         <Placeholder card={card} />
       )}

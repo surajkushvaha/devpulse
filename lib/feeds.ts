@@ -22,6 +22,8 @@ export interface CardModel {
   href: string;
   title: string;
   img: string | null;
+  // Tried in order when `img` fails to load, before the placeholder.
+  imgFallbacks?: string[];
   // Shown on the generated placeholder when there's no image (or it fails).
   placeholder: { label: string; sub?: string; icon?: string | null; glyph?: string };
   excerpt?: string;
@@ -709,6 +711,11 @@ export const SOURCES: Source[] = [
       href: gm.open_giveaway_url || gm.gamerpower_url,
       title: (gm.title || '').replace(/\s*\(.*?\)\s*Giveaway$/i, '').replace(/\s*Giveaway$/i, ''),
       img: gm.image || gm.thumbnail,
+      // Smaller thumbnail, then both through our own /api/img (for blockers or
+      // hotlink failures on gamerpower.com).
+      imgFallbacks: [gm.thumbnail, gm.image && '/api/img?u=' + encodeURIComponent(gm.image)].filter(
+        (u): u is string => !!u && u !== (gm.image || gm.thumbnail)
+      ),
       placeholder: { label: gm.platforms || 'Free game' },
       badge: 'Free',
       excerpt: gm.description ? clip(gm.description, 160) : undefined,
