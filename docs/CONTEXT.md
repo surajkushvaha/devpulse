@@ -2,11 +2,7 @@
 
 ## What it is
 
-A developer news dashboard: Hacker News, Reddit, GitHub trending, free game
-giveaways, a Bluesky tech feed, and arXiv research papers in six equal panels
-(a uniform 3x2 bento grid). A **Next.js** (App
-Router) + **React** + **TypeScript** app deployed on Vercel, with light and dark
-themes (`prefers-color-scheme`).
+A developer news dashboard, one tab per source (Hacker News, Tech News, arXiv Research, GitHub, Reddit, Bluesky, free games), each a grid of thumbnail cards styled after Vercel Geist. See README and DECISIONS (2026-12-21) for the current layout; the notes below predate it in places.
 
 The game and paper panels carry a row of filter chips (`.pill`). Picking one
 sets the panel's `filter` state and reloads just that panel — games by store

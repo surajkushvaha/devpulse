@@ -29,12 +29,12 @@ export default function ThemeToggle() {
 
   return (
     <button
-      className="theme-toggle"
+      className="icon-btn"
       onClick={toggle}
       aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       title="Toggle theme"
     >
-      {theme === 'dark' ? <Sun size={16} weight="bold" /> : <Moon size={16} weight="bold" />}
+      {theme === 'dark' ? <Sun size={15} weight="bold" /> : <Moon size={15} weight="bold" />}
     </button>
   );
 }

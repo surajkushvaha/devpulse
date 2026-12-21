@@ -1,47 +1,44 @@
 # DevPulse — Personal Feed
 
-A lightweight web dashboard that aggregates developer news from six sources into
-one page. Built with **Next.js** (App Router), **React**, and **TypeScript**,
-deployed on Vercel. An Apple-flavored **Liquid Glass** UI with the system (SF)
-font, light and dark themes (follows `prefers-color-scheme`).
+A web dashboard that pulls developer and tech news from seven sources, one tab
+each, every tab a grid of thumbnail cards. Built with **Next.js** (App Router),
+**React** and **TypeScript**, deployed on Vercel, styled after Vercel's **Geist**
+design system (Geist Sans/Mono, neutral grays, hairline borders) with light and
+dark themes.
 
-## Features
+## Tabs
 
-- **Hacker News** — Top stories from the community
-- **Reddit** — Hot posts from r/programming and r/webdev
-- **GitHub Trending** — Repositories trending this week
-- **Free Game Deals** — Free game giveaways, filterable by store (Steam, Epic,
-  Xbox, PlayStation, GOG, PC)
-- **Tech Feed** — Latest technology posts from Bluesky (the open, twitter-style
-  network), with infinite scroll
-- **Research Papers** — Newest papers from arXiv, filterable by field (AI,
-  Machine Learning, Computer Vision, NLP, Systems, Robotics), with infinite scroll
+- **Hacker News**: Top, New, Best, Ask HN, Show HN, Jobs
+- **Tech News**: headlines from The Verge, Ars Technica, TechCrunch, WIRED,
+  Engadget, MIT Technology Review, Krebs on Security, IEEE Spectrum, Quanta and
+  DEV, grouped into Top stories, AI, Security, Gadgets, Science, Startups and
+  Engineering
+- **Research**: newest arXiv preprints in ten fields (AI & ML, Language &
+  Vision, Systems, Software, Security, Theory, Interaction, Physics & Quantum,
+  Math & Stats, Bio/EE/Econ), each with an "All" view and its own categories
+- **GitHub Trending**: most-starred new repos this week, by language, with
+  GitHub's social-card images as thumbnails
+- **Reddit**: developer and tech subreddits
+- **Social**: top Bluesky posts by topic (AI, LLMs, Programming, Web Dev,
+  Security, Open Source, Rust, Hardware, Space, Science)
+- **Free Games**: active giveaways by store (Steam, Epic, GOG, Xbox,
+  PlayStation, itch.io)
 
-Every panel loads more as you scroll. Nothing is stored.
-
-Nothing is stored. Every request goes to the original source.
+Each tab loads the first time you open it, keeps its place when you switch away,
+and pulls more as you scroll. The open tab is kept in the URL hash
+(`/#research`). Nothing is stored.
 
 ## How it works
 
-Hacker News, GitHub, and Bluesky send CORS headers, so the browser calls them
-directly. Reddit, GamerPower, and arXiv don't, so they go through `/api/<source>`
-— a catch-all Next.js Route Handler (`app/api/[...proxy]/route.ts`) that fetches
-upstream and passes the bytes back. Responses are CDN-cached for 5 minutes.
+Hacker News, GitHub, Bluesky, GamerPower, WIRED, Quanta and DEV send CORS headers,
+so the browser calls them directly. The rest (Reddit, arXiv, the other news
+feeds) go through `/api/<route>`, a catch-all Route Handler
+(`app/api/[...proxy]/route.ts`) that only fetches from an allowlist. Responses are
+CDN-cached for 5 minutes. If `/api` fails, the page falls back to a public CORS
+relay. The label next to each tab's Refresh button shows which path answered.
 
-Infinite scroll: each panel pulls the next batch as you near the bottom (an
-`IntersectionObserver` sentinel). Hacker News fetches story details in batches,
-GitHub and arXiv page their APIs, Bluesky follows its cursor, and Free Game Deals
-shows every active giveaway (GamerPower returns them all at once, with no further
-pages to fetch).
-
-If `/api` ever fails, the affected panels fall back to a public CORS relay. The
-label next to each panel shows which one answered.
-
-The UI uses the Apple system font stack (`-apple-system` renders SF Pro on Apple
-platforms, the native UI font elsewhere), so there are no web fonts to download
-at all. Surfaces are a web approximation of Apple's Liquid Glass material
-(`backdrop-filter` vibrancy over a colorful wallpaper), with a solid fallback
-under `prefers-reduced-transparency`.
+Items with no image get a generated placeholder: a tinted gradient with the
+site's icon, the subreddit, or the arXiv category.
 
 ## Running locally
 
