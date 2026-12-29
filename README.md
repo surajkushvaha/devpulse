@@ -62,7 +62,7 @@ override, no env vars. The page is served statically from the CDN and
 - **app/globals.css** — the whole design system, incl. light/dark tokens
 - **app/api/[...proxy]/route.ts** — the CORS proxy for Reddit + GamerPower + arXiv
 - **components/Header.tsx** — the fluid-island header (clock, sync, refresh, auto)
-- **components/Panel.tsx** — the reusable feed panel (paging, chips, states)
+- **components/FeedView.tsx** — the reusable feed view (paging, chips, states)
 - **lib/feeds.ts** — source definitions, upstream parsers, and pager factories
 - **public/favicon.ico**
 
@@ -73,13 +73,13 @@ override, no env vars. The page is served statically from the CDN and
 - [GitHub API](https://api.github.com)
 - [GamerPower API](https://www.gamerpower.com/api)
 - [arXiv API](https://info.arxiv.org/help/api/index.html)
-- [Bluesky public API](https://docs.bsky.app/) (`public.api.bsky.app`, no auth)
+- [Bluesky public API](https://docs.bsky.app/) (`api.bsky.app`, no auth)
 
 ## Notes
 
 - Dependencies: `next` / `react` / `react-dom` and `@phosphor-icons/react`
-  (latest); `typescript` pinned to the 6.x line Next supports
-- No web fonts — uses the Apple system font stack (SF on Apple devices)
+  (latest); `typescript` 7
+- Geist Sans and Geist Mono, self-hosted through the `geist` package
 - Light and dark themes; respects `prefers-color-scheme` and
   `prefers-reduced-transparency`
 - Not affiliated with Reddit, GamerPower, or arXiv

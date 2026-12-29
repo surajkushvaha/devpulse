@@ -80,23 +80,44 @@ const ROUTES: Record<string, Route> = {
     // Image fallback for game art only: https URLs on gamerpower.com.
     try {
       const u = new URL(q.get('u') || '');
-      if (u.protocol !== 'https:' || u.hostname !== 'www.gamerpower.com' || !/^\/offers\//.test(u.pathname)) return null;
-      return { urls: [u.toString()], type: 'image', binary: true };
+      if (u.origin !== 'https://www.gamerpower.com' || !/^\/offers\//.test(u.pathname)) return null;
+      return { urls: [u.origin + u.pathname], type: 'image', binary: true };
     } catch {
       return null;
     }
   },
   news: (q) => {
-    const feed = NEWS_FEEDS[q.get('feed') || ''];
+    const id = q.get('feed') || '';
+    const feed = Object.hasOwn(NEWS_FEEDS, id) ? NEWS_FEEDS[id] : null;
     return feed ? { urls: [feed.url], type: XML } : null;
   }
 };
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// Reads the body, or returns null as soon as it passes the limit.
+async function readCapped(res: Response, limit: number): Promise<Blob | null> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  const reader = res.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Blob(chunks);
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ proxy: string[] }> }) {
   const { proxy } = await params;
-  const key = Array.isArray(proxy) ? proxy[proxy.length - 1] : proxy;
-  const route = ROUTES[key];
-  const target = route ? route(new URL(req.url).searchParams) : null;
+  const key = proxy.join('/');
+  // Own keys only: '/api/constructor' must not reach Object.prototype.
+  const target = Object.hasOwn(ROUTES, key) ? ROUTES[key](new URL(req.url).searchParams) : null;
 
   if (!target) {
     return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -108,6 +129,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ proxy: s
       const upstream = await fetch(url, {
         headers: { 'User-Agent': UA, Accept: '*/*' },
         cache: 'no-store',
+        // An image must come from the allowlisted host itself, not a redirect.
+        redirect: target.binary ? 'error' : 'follow',
         signal: AbortSignal.timeout(12000)
       });
       if (!upstream.ok) {
@@ -116,11 +139,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ proxy: s
       }
       if (target.binary) {
         const ct = upstream.headers.get('content-type') || '';
-        if (!ct.startsWith('image/')) {
+        // Bitmaps only: an SVG served from our origin could run scripts.
+        if (!/^image\/(jpeg|png|webp|gif|avif)\b/.test(ct)) {
           lastErr = 'Upstream did not return an image';
           continue;
         }
-        return new Response(await upstream.arrayBuffer(), {
+        const image = await readCapped(upstream, MAX_IMAGE_BYTES);
+        if (!image) {
+          lastErr = 'Upstream image is too large';
+          continue;
+        }
+        return new Response(image, {
           status: 200,
           headers: { 'Content-Type': ct, 'Cache-Control': 's-maxage=86400, stale-while-revalidate=604800' }
         });
@@ -130,7 +159,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ proxy: s
         status: 200,
         headers: {
           'Content-Type': target.type,
-          'Access-Control-Allow-Origin': '*',
           'Cache-Control': 's-maxage=300, stale-while-revalidate=600'
         }
       });
@@ -140,6 +168,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ proxy: s
   }
   return new Response(JSON.stringify({ error: lastErr }), {
     status: 502,
-    headers: { 'Content-Type': JSON_T, 'Access-Control-Allow-Origin': '*' }
+    headers: { 'Content-Type': JSON_T }
   });
 }

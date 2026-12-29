@@ -1,5 +1,19 @@
 # Decisions
 
+## [2026-12-29] Dependency upgrade and proxy hardening
+
+**Proxy:** routes and news feed ids match own keys on the full path only, so
+`/api/constructor` is a 404 and not a 500. `/api/img` accepts bitmaps up to 5 MB
+from `www.gamerpower.com` itself: no other port, redirect or SVG. `/api` no
+longer sends `Access-Control-Allow-Origin: *`; only this site uses it.
+
+**Feed view:** a failed later page now shows a retry button. Before, it ended the
+list as if it were complete. A stale failure can no longer stop a newer feed, the
+sync time only changes after a success, and only http(s) links are shown.
+
+**Kept:** the public CORS relays. The footer now says they and Google's icon
+service are used.
+
 ## [2026-07-30] Bluesky via proxy, theme toggle, mobile responsiveness
 
 **Context:** Post-merge report of three issues: the Bluesky tech feed wasn't
