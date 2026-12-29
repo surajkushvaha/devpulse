@@ -96,6 +96,7 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
   const [filter, setFilter] = useState<string | null>(source.initial ?? null);
   const [group, setGroup] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<Pager | null>(null);
@@ -114,27 +115,26 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
       try {
         batch = await pagerRef.current();
       } catch (e) {
-        doneRef.current = true;
+        // A newer request owns the shared state now.
+        if (myReq !== reqRef.current) return;
         busyRef.current = false;
         setLoadingMore(false);
-        if (first && myReq === reqRef.current) {
-          setErrMsg((e as Error).message);
-          setStatus('error');
-        }
+        if (first) throw e;
+        setMoreFailed(true);
         return;
       }
+      if (myReq !== reqRef.current) return;
       busyRef.current = false;
       setLoadingMore(false);
-      if (myReq !== reqRef.current) return;
       if (batch.length) {
         const mapped = batch
           .map(source.toCard)
-          .filter((c) => c.href && c.title && !seenRef.current.has(c.href) && seenRef.current.add(c.href));
+          .filter((c) => /^https?:\/\//i.test(c.href || '') && c.title && !seenRef.current.has(c.href) && seenRef.current.add(c.href));
         countRef.current += mapped.length;
         setCards((prev) => prev.concat(mapped));
         setStatus(countRef.current ? 'ready' : 'loading');
         // A batch that was all duplicates: keep going.
-        if (!mapped.length) loadMore(first, myReq);
+        if (!mapped.length) await loadMore(first, myReq);
       } else {
         doneRef.current = true;
         setStatus(countRef.current ? 'ready' : 'empty');
@@ -154,6 +154,8 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
       setCards([]);
       setVia(null);
       setErrMsg('');
+      setLoadingMore(false);
+      setMoreFailed(false);
       setStatus('loading');
       try {
         const ctx = { setVia: (v: string) => myReq === reqRef.current && setVia(v) };
@@ -161,13 +163,13 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
         if (myReq !== reqRef.current) return;
         pagerRef.current = next;
         await loadMore(true, myReq);
+        if (myReq === reqRef.current) onSync();
       } catch (e) {
         if (myReq === reqRef.current) {
           setErrMsg((e as Error).message);
           setStatus('error');
         }
       }
-      onSync();
     },
     [source, loadMore, onSync]
   );
@@ -189,19 +191,19 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
     if (!sentinel || !active) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) loadMore(false, reqRef.current);
+        if (entries[0].isIntersecting && !moreFailed) loadMore(false, reqRef.current);
       },
       { rootMargin: '800px 0px' }
     );
     io.observe(sentinel);
     return () => io.disconnect();
-  }, [loadMore, active, status]);
+  }, [loadMore, active, status, moreFailed]);
 
   // Top up when the page is too short to scroll.
   useEffect(() => {
-    if (!active || status !== 'ready' || doneRef.current || busyRef.current) return;
+    if (!active || status !== 'ready' || moreFailed || doneRef.current || busyRef.current) return;
     if (document.documentElement.scrollHeight <= window.innerHeight + 200) loadMore(false, reqRef.current);
-  }, [cards, status, active, loadMore]);
+  }, [cards, status, active, loadMore, moreFailed]);
 
   const groups = source.filters || [];
   const multi = groups.length > 1;
@@ -286,6 +288,20 @@ export default function FeedView({ source, active, refreshToken, onSync }: Props
         {loadingMore && Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={'m' + i} />)}
       </div>
 
+      {moreFailed && (
+        <div className="end">
+          Couldn&apos;t load more.{' '}
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              setMoreFailed(false);
+              loadMore(false, reqRef.current);
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
       {status === 'ready' && doneRef.current && <div className="end">You&apos;re all caught up.</div>}
       <div className="sentinel" ref={sentinelRef} aria-hidden="true" />
     </section>

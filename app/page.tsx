@@ -68,7 +68,10 @@ export default function Home() {
         ))}
       </main>
       <footer className="container footer">
-        <span>Nothing is stored. Every request goes to the original source.</span>
+        <span>
+          Your reading isn&apos;t stored. Site icons come from Google, and a public relay is used if a source can&apos;t be
+          reached.
+        </span>
         <span>
           Hacker News, GitHub and Bluesky are called from your browser; Reddit, news feeds, GamerPower and arXiv go
           through <code>/api</code>. Not affiliated with any source.
